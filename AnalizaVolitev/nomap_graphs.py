@@ -511,12 +511,27 @@ def interactive_change_scatter(election1, election2, parties, level="okraji"):
         ]
         visibility.append(True)  # Diagonala ostane vidna
 
+        # Podatki iz sledi izbrane stranke
+        x = np.asarray(fig.data[selected_index].x, dtype=float)
+        y = np.asarray(fig.data[selected_index].y, dtype=float)
+
+        max_value = max(
+            np.max(x) if len(x) else 0,
+            np.max(y) if len(y) else 0,
+        )
+
+        axis_max = max_value * 1.05
+
         buttons.append(dict(
             label=party,
             method="update",
             args=[
                 {"visible": visibility},
-                {"title": f"Sprememba podpore – {party}"},
+                {
+                    "title": f"Sprememba podpore – {party}",
+                    "xaxis.range": [0, axis_max],
+                    "yaxis.range": [0, axis_max],
+                },
             ],
         ))
 
@@ -579,7 +594,7 @@ def interactive_change_scatter(election1, election2, parties, level="okraji"):
 interactive_change_scatter(
     "2022_dz",
     "2026_dz",
-    ["SVOBODA", "SDS", "SD", "NSI", "DEMOKRATI"],
+    ["SVOBODA", "SDS", "SD", "NSI", "RESNICA", "LEVICA"],
     level="okraji"
 )
 

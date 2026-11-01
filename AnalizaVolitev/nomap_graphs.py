@@ -46,6 +46,8 @@ def get_data(df1, party1):
         )
         print("Found")
 
+    p1_old[[dodaj_odstotek(party1)]] *= 100
+
     return p1_old
 
 def get_data_1(df1, party1, level):
@@ -63,6 +65,8 @@ def get_data_1(df1, party1, level):
         result = (df1[[ve, vo, id, volisce, dodaj_odstotek(party1)]])
     elif level == lvlo:
         result = (df1[[ve, vo, dodaj_odstotek(party1)]])
+
+    result[[dodaj_odstotek(party1)]] *= 100
 
     return result
 

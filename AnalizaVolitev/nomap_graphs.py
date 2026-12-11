@@ -595,12 +595,12 @@ def interactive_change_scatter(election1, election2, parties, level="okraji"):
 # IZVRŠLJIVA KODA
 # =========================
 
-interactive_change_scatter(
-    "2022_dz",
-    "2026_dz",
-    ["SVOBODA", "SDS", "SD", "NSI", "RESNICA", "LEVICA"],
-    level="okraji"
-)
+# interactive_change_scatter(
+#     "2022_dz",
+#     "2026_dz",
+#     ["SVOBODA", "SDS", "SD", "NSI", "RESNICA", "LEVICA"],
+#     level="okraji"
+# )
 
 # plot_change_histogram(
 #     "2022_dz",
@@ -609,12 +609,12 @@ interactive_change_scatter(
 #     "volisca"
 # )
 
-# plot_change_scatter(
-#     "2022_dz",
-#     "2026_dz",
-#     "SD",
-#     "okraji"
-# )
+plot_change_scatter(
+    "2022_dz",
+    "2026_dz",
+    "SD",
+    "okraji"
+)
 
 # plot_party_shift("2022_dz", "2026_dz", "SVOBODA", "DEMOKRATI", "volisca", 0.01, True)
 

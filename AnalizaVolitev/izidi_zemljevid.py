@@ -2,6 +2,12 @@ import geopandas as gpd
 import pandas as pd
 import matplotlib.pyplot as plt
 
+import plotly.graph_objects as go
+import json
+
+import numpy as np
+
+
 import ipywidgets as widgets
 from IPython.display import display
 
@@ -39,16 +45,16 @@ def draw_districts(ax, color="white", povecaj=True):
         edgecolor=color
     )
 
-def posrafiraj(ax, leto, stranka="Svoboda"):
+def posrafiraj(ax, volitve, stranka="Svoboda"):
 
     okraji = gpd.read_file(path_okraji)
     try:
-        mandati = pd.read_excel(f"volitve_{leto}/mandati.ods", sheet_name=stranka)
+        mandati = pd.read_excel(f"volitve_{volitve}/mandati.ods", sheet_name=stranka)
     except :
         print()
         return
 
-    df = pd.read_csv(f"volitve_{leto}/okraji.csv", on_bad_lines='skip', lineterminator='\n')
+    df = pd.read_csv(f"volitve_{volitve}/okraji.csv", on_bad_lines='skip', lineterminator='\n')
 
     okraji_id = "NAZIV"
     # rez_id = stolpec_okraj
@@ -67,11 +73,13 @@ def posrafiraj(ax, leto, stranka="Svoboda"):
         facecolor="none"
     )
 
-def draw_map(leto, podatek_za_prikaz="Odstotek udeležbe", trim_range=False, posrafiram=False):
+def draw_map(volitve, podatek_za_prikaz="Odstotek udeležbe", trim_range=True, posrafiram=False):
 
     okraji = gpd.read_file(path_okraji)
 
-    df = pd.read_csv(f"volitve_{leto}/okraji.csv", on_bad_lines='skip', lineterminator='\n')
+    df = pd.read_csv(f"{volitve}/okraji.csv", on_bad_lines='skip', lineterminator='\n')
+    print(df.columns)
+    print(podatek_za_prikaz)
 
     # >>> TU PRILAGODI IMENA <<<
     # okraji_id = "NAZIV"
@@ -106,7 +114,7 @@ def draw_map(leto, podatek_za_prikaz="Odstotek udeležbe", trim_range=False, pos
     )
 
     if(posrafiram):
-        posrafiraj(ax, leto, podatek_za_prikaz.split('-')[0])
+        posrafiraj(ax, volitve, podatek_za_prikaz.split('-')[0])
 
     draw_districts(ax, "black")
     draw_units(ax, "black")
@@ -115,6 +123,138 @@ def draw_map(leto, podatek_za_prikaz="Odstotek udeležbe", trim_range=False, pos
     ax.axis("off")
 
     plt.show()
+
+
+
+
+
+
+def draw_map_interactive(leto, stranke, trim_range=False):
+
+    okraji = gpd.read_file(path_okraji)
+
+    df = pd.read_csv(
+        f"{leto}/okraji.csv",
+        on_bad_lines="skip",
+        lineterminator="\n"
+    )
+
+    gdf = okraji.merge(
+        df,
+        left_on="NAZIV",
+        right_on="Volilni_Okraj_Ime",
+        how="inner"
+    )
+
+    gdf = gdf.to_crs(epsg=4326).reset_index(drop=True)
+
+    # Enolični ID vsakega okraja
+    gdf["map_id"] = gdf.index.astype(str)
+
+    # GeoJSON
+    gdf['DATUM_SYS'] = gdf['DATUM_SYS'].astype(str)
+    geojson = json.loads(gdf.to_json())
+
+    # Podatki prve stranke
+    prva_stranka = stranke[0]
+
+    vrednosti = pd.to_numeric(
+        gdf[prva_stranka], errors="coerce"
+    ).to_numpy()
+
+    vmax = (
+        np.nanmax(vrednosti)
+        if trim_range else 1
+    )
+
+    fig = go.Figure()
+
+    fig.add_trace(go.Choroplethmap(
+        geojson=geojson,
+        locations=gdf["map_id"],
+        featureidkey="properties.map_id",
+        z=vrednosti,
+        zmin=0,
+        zmax=vmax,
+        colorscale="YlGn",
+        marker_opacity=0.8,
+        marker_line_color="white",
+        marker_line_width=0.5,
+        colorbar=dict(
+            title="Podpora",
+            tickformat=".0%"
+        ),
+        customdata=gdf["NAZIV"],
+        hovertemplate=(
+            "Okraj: %{customdata}<br>"
+            "Podpora: %{z:.2%}"
+            "<extra></extra>"
+        )
+    ))
+
+    # Izbirnik strank
+    buttons = []
+
+    for stranka in stranke:
+
+        vrednosti = pd.to_numeric(
+            gdf[stranka], errors="coerce"
+        ).to_numpy()
+
+        veljavne = vrednosti[np.isfinite(vrednosti)]
+
+        vmax = (
+            np.max(veljavne)
+            if trim_range and len(veljavne) else 1
+        )
+
+        buttons.append(dict(
+            label=stranka,
+            method="update",
+            args=[
+                {
+                    "z": [vrednosti],
+                    "zmax": [vmax]
+                },
+                {
+                    "title": f"Volilni rezultati – {stranka}"
+                }
+            ]
+        ))
+
+    center_geom = gdf.to_crs(epsg=3794).geometry.union_all().centroid
+    center_geom = gpd.GeoSeries([center_geom], crs=3794).to_crs(epsg=4326).iloc[0]
+
+    fig.update_layout(
+        title=f"Volilni rezultati – {prva_stranka}",
+        map=dict(
+            style="white-bg",
+            bearing=0,
+            pitch=0,
+            center=dict(lat=center_geom.y, lon=center_geom.x),
+            # center=dict(
+            #     lat=float(gdf.geometry.centroid.y.mean()),
+            #     lon=float(gdf.geometry.centroid.x.mean())
+            # ),
+            zoom=7
+        ),
+        updatemenus=[dict(
+            buttons=buttons,
+            direction="down",
+            x=0,
+            y=1.15,
+            xanchor="left",
+            yanchor="top"
+        )],
+        width=950,
+        height=850,
+        margin=dict(l=10, r=10, t=100, b=10)
+    )
+
+    fig.show()
+
+
+
 
 def draw_dots():
 
@@ -165,9 +305,17 @@ def draw_dots():
 #     posrafiram=parties
 # )
 
-draw_map("2026_dz", "DEMOKRATI-%", True, True)
+# draw_map("2026_dz", "DEMOKRATI-%", True, True)
 # draw_dots()
 # posrafiraj()
+
+
+stranke = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "LMŠ-%"]
+
+import plotly
+print(plotly.__version__)
+
+draw_map_interactive("volitve_2022_dz", stranke, True)
 
 
 

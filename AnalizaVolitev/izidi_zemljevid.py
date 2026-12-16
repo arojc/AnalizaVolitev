@@ -15,7 +15,7 @@ from IPython.display import display
 # 1. NALOŽI PODATKE
 # =========================
 
-path_okraji = "zemljevidi/volilni_okraji_mb_lj_po_1.json"
+path_okraji = "zemljevidi/volilni_okraji.json"
 path_okraji_1 = "zemljevidi/volilni_okraji.json"
 path_enote = "zemljevidi/volilne_enote.json"
 stolpec_okraj = "Volilni_Okraj"
@@ -124,7 +124,8 @@ def draw_map(volitve, podatek_za_prikaz="Odstotek udeležbe", trim_range=True, p
 
     plt.show()
 
-
+def samo_ime(stranka):
+    return stranka.split('-')[0]
 
 
 
@@ -182,7 +183,12 @@ def draw_map_interactive(leto, stranke, trim_range=False):
         marker_line_width=0.5,
         colorbar=dict(
             title="Podpora",
-            tickformat=".0%"
+            tickformat=".0%",
+            x=1.02,
+            xanchor="left",
+            y=0.5,
+            yanchor="middle",
+            len=0.8
         ),
         customdata=gdf["NAZIV"],
         hovertemplate=(
@@ -212,13 +218,8 @@ def draw_map_interactive(leto, stranke, trim_range=False):
             label=stranka,
             method="update",
             args=[
-                {
-                    "z": [vrednosti],
-                    "zmax": [vmax]
-                },
-                {
-                    "title": f"Volilni rezultati – {stranka}"
-                }
+                {"z": [vrednosti], "zmax": [vmax]},
+                {"title.text": f"Volilni rezultati – {samo_ime(stranka)}"}
             ]
         ))
 
@@ -226,29 +227,38 @@ def draw_map_interactive(leto, stranke, trim_range=False):
     center_geom = gpd.GeoSeries([center_geom], crs=3794).to_crs(epsg=4326).iloc[0]
 
     fig.update_layout(
-        title=f"Volilni rezultati – {prva_stranka}",
+        title=dict(
+            text=f"Volilni rezultati – {samo_ime(prva_stranka)}",
+            x=0.5,
+            xanchor="center",
+            y=0.98,
+            yanchor="top"
+        ),
         map=dict(
             style="white-bg",
             bearing=0,
             pitch=0,
             center=dict(lat=center_geom.y, lon=center_geom.x),
-            # center=dict(
-            #     lat=float(gdf.geometry.centroid.y.mean()),
-            #     lon=float(gdf.geometry.centroid.x.mean())
-            # ),
-            zoom=7
+            zoom=7.8
         ),
-        updatemenus=[dict(
-            buttons=buttons,
-            direction="down",
-            x=0,
-            y=1.15,
-            xanchor="left",
-            yanchor="top"
-        )],
-        width=950,
-        height=850,
-        margin=dict(l=10, r=10, t=100, b=10)
+        updatemenus=[
+            dict(
+                buttons=buttons,
+                direction="down",
+                showactive=True,
+                x=0.01,
+                xanchor="left",
+                y=1.02,
+                yanchor="top",
+                active=0,
+                bgcolor="white",
+                bordercolor="gray",
+                borderwidth=1
+            )
+        ],
+        width=1300,
+        height=900,
+        margin=dict(l=10, r=100, t=10, b=10)
     )
 
     fig.show()
@@ -310,12 +320,13 @@ def draw_dots():
 # posrafiraj()
 
 
-stranke = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "LMŠ-%"]
+stranke_22 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "LMŠ-%", "POVEŽIMO-%"]
+stranke_26 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "DEMOKRATI-%"]
 
 import plotly
 print(plotly.__version__)
 
-draw_map_interactive("volitve_2022_dz", stranke, True)
+draw_map_interactive("volitve_2026_dz", stranke_26, True)
 
 
 

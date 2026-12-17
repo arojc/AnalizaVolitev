@@ -20,6 +20,45 @@ path_okraji_1 = "zemljevidi/volilni_okraji.json"
 path_enote = "zemljevidi/volilne_enote.json"
 stolpec_okraj = "Volilni_Okraj"
 
+
+def draw_dots():
+
+    # GeoJSON s točkami
+    points = gpd.read_file("zemljevidi/tocke.geojson")
+    mandati = pd.read_excel(f"volitve_2026/mandati_2026.ods", sheet_name="SDS")
+
+    # ODS rezultati
+    df = pd.read_excel("volitve_2026/izidi_2026.ods", engine="odf")
+
+    # # >>> PRILAGODI <<<
+    points_id = "name"  # ID v GeoJSON
+    rez_id = "Volilni Okraj"  # ID v ODS
+    value_col = "Odstotek udeležbe"  # vrednost (0–100)
+    gdf = points.merge(df, left_on=points_id, right_on=rez_id)
+    gdf = gdf.merge(mandati, left_on=points_id, right_on="Okraj")
+
+    gdf = gdf.to_crs(epsg=4326)
+
+    fig, ax = plt.subplots(figsize=(10, 10))
+
+    gdf.plot(
+        column=value_col,
+        cmap="viridis",
+        markersize=70,
+        legend=True,
+        vmin=0,
+        vmax=1,
+        ax=ax
+    )
+
+    ax.set_title("Rezultati po točkah (%)")
+    ax.axis("off")
+
+    draw_districts(ax)
+    draw_units(ax)
+
+    plt.show()
+
 def draw_units(ax, color="white"):
 
     # narisi meje volilnih enot (čez)
@@ -132,6 +171,7 @@ def samo_ime(stranka):
 
 def draw_map_interactive(leto, stranke, trim_range=False):
 
+    # Naložimo podatke
     okraji = gpd.read_file(path_okraji)
 
     df = pd.read_csv(
@@ -148,57 +188,150 @@ def draw_map_interactive(leto, stranke, trim_range=False):
     )
 
     gdf = gdf.to_crs(epsg=4326).reset_index(drop=True)
-
-    # Enolični ID vsakega okraja
     gdf["map_id"] = gdf.index.astype(str)
 
     # GeoJSON
     gdf['DATUM_SYS'] = gdf['DATUM_SYS'].astype(str)
     geojson = json.loads(gdf.to_json())
 
-    # Podatki prve stranke
+    # Središče Slovenije
+    center_geom = (
+        gdf.to_crs(epsg=3794)
+        .geometry.union_all()
+        .centroid
+    )
+
+    center_geom = gpd.GeoSeries(
+        [center_geom], crs=3794
+    ).to_crs(epsg=4326).iloc[0]
+
+    # Koordinate in povečave posameznih območij
+    obmocja = {
+        "Maribor": {
+            "lon_min": 15.57, "lon_max": 15.71,
+            "lat_min": 46.50, "lat_max": 46.60,
+            "zoom": 10.3,
+            "subplot": "map2"
+        },
+        "Obala": {
+            "lon_min": 13.55, "lon_max": 13.90,
+            "lat_min": 45.48, "lat_max": 45.60,
+            "zoom": 9,
+            "subplot": "map3"
+        },
+        "Ljubljana": {
+            "lon_min": 14.45, "lon_max": 14.60,
+            "lat_min": 46.00, "lat_max": 46.12,
+            "zoom": 9.5,
+            "subplot": "map4"
+        }
+    }
+
+    # Začetna stranka
     prva_stranka = stranke[0]
+    first_vmax = 1.0
 
     vrednosti = pd.to_numeric(
         gdf[prva_stranka], errors="coerce"
     ).to_numpy()
 
-    vmax = (
-        np.nanmax(vrednosti)
-        if trim_range else 1
+    veljavne = vrednosti[np.isfinite(vrednosti)]
+
+    first_vmax = (
+        np.max(veljavne)
+        if trim_range and len(veljavne)
+        else 1
     )
 
     fig = go.Figure()
 
-    fig.add_trace(go.Choroplethmap(
-        geojson=geojson,
-        locations=gdf["map_id"],
-        featureidkey="properties.map_id",
-        z=vrednosti,
-        zmin=0,
-        zmax=vmax,
-        colorscale="YlGn",
-        marker_opacity=0.8,
-        marker_line_color="white",
-        marker_line_width=0.5,
-        colorbar=dict(
-            title="Podpora",
-            tickformat=".0%",
-            x=1.02,
-            xanchor="left",
-            y=0.5,
-            yanchor="middle",
-            len=0.8
-        ),
-        customdata=gdf["NAZIV"],
-        hovertemplate=(
-            "Okraj: %{customdata}<br>"
-            "Podpora: %{z:.2%}"
-            "<extra></extra>"
-        )
-    ))
+    # Nastavitve za vse štiri zemljevide
+    zemljevidi = [
+        {
+            "subplot": "map",
+            "center": {
+                "lat": center_geom.y,
+                "lon": center_geom.x
+            },
+            "zoom": 7.8
+        }
+    ]
 
-    # Izbirnik strank
+    for ime, obmocje in obmocja.items():
+        zemljevidi.append({
+            "subplot": obmocje["subplot"],
+            "center": {
+                "lat": (
+                    obmocje["lat_min"] +
+                    obmocje["lat_max"]
+                ) / 2,
+                "lon": (
+                    obmocje["lon_min"] +
+                    obmocje["lon_max"]
+                ) / 2
+            },
+            "zoom": obmocje["zoom"]
+        })
+
+    # Označimo območja povečav na glavnem zemljevidu
+    for ime, obmocje in obmocja.items():
+        fig.add_trace(
+            go.Scattermap(
+                lon=[
+                    obmocje["lon_min"],
+                    obmocje["lon_max"],
+                    obmocje["lon_max"],
+                    obmocje["lon_min"],
+                    obmocje["lon_min"]
+                ],
+                lat=[
+                    obmocje["lat_min"],
+                    obmocje["lat_min"],
+                    obmocje["lat_max"],
+                    obmocje["lat_max"],
+                    obmocje["lat_min"]
+                ],
+                mode="lines",
+                line=dict(color="white", width=2),
+                subplot="map",
+                name=f"Povečava: {ime}",
+                hoverinfo="name",
+                showlegend=False,
+            )
+        )
+
+    vmax = (
+        np.nanmax(vrednosti)
+        if trim_range else 1
+    )
+    # Dodamo štiri enake tematske zemljevide
+    for i, zemljevid in enumerate(zemljevidi):
+
+        fig.add_trace(
+            go.Choroplethmap(
+                geojson=geojson,
+                locations=gdf["map_id"],
+                featureidkey="properties.map_id",
+                z=vrednosti,
+                customdata=gdf["NAZIV"],
+                subplot=zemljevid["subplot"],
+                coloraxis="coloraxis",
+                marker=dict(
+                    opacity=0.8,
+                    line=dict(
+                        color="white",
+                        width=0.5
+                    )
+                ),
+                hovertemplate=(
+                    "Okraj: %{customdata}<br>"
+                    "Podpora: %{z:.2%}"
+                    "<extra></extra>"
+                )
+            )
+        )
+
+    # Gumbi za izbiro stranke
     buttons = []
 
     for stranka in stranke:
@@ -211,22 +344,28 @@ def draw_map_interactive(leto, stranke, trim_range=False):
 
         vmax = (
             np.max(veljavne)
-            if trim_range and len(veljavne) else 1
+            if trim_range and len(veljavne)
+            else 1
         )
 
         buttons.append(dict(
             label=stranka,
             method="update",
             args=[
-                {"z": [vrednosti], "zmax": [vmax]},
-                {"title.text": f"Volilni rezultati – {samo_ime(stranka)}"}
+                {
+                    "z": [vrednosti] * 4
+                },
+                {
+                    "title.text":
+                        f"Volilni rezultati – {samo_ime(stranka)}",
+                    "coloraxis.cmax": vmax
+                }
             ]
         ))
 
-    center_geom = gdf.to_crs(epsg=3794).geometry.union_all().centroid
-    center_geom = gpd.GeoSeries([center_geom], crs=3794).to_crs(epsg=4326).iloc[0]
-
+    # Postavitev zemljevidov
     fig.update_layout(
+
         title=dict(
             text=f"Volilni rezultati – {samo_ime(prva_stranka)}",
             x=0.5,
@@ -234,13 +373,96 @@ def draw_map_interactive(leto, stranke, trim_range=False):
             y=0.98,
             yanchor="top"
         ),
+
+        # Glavni zemljevid Slovenije
         map=dict(
             style="white-bg",
+            center=zemljevidi[0]["center"],
+            zoom=zemljevidi[0]["zoom"],
             bearing=0,
             pitch=0,
-            center=dict(lat=center_geom.y, lon=center_geom.x),
-            zoom=7.8
+            domain=dict(
+                x=[0.00, 0.66],
+                y=[0.05, 0.94]
+            )
         ),
+
+        # Maribor
+        map2=dict(
+            style="white-bg",
+            center=zemljevidi[1]["center"],
+            zoom=zemljevidi[1]["zoom"],
+            bearing=0,
+            pitch=0,
+            domain=dict(
+                x=[0.70, 0.94],
+                y=[0.70, 0.94]
+            )
+        ),
+
+        # Obala
+        map3=dict(
+            style="white-bg",
+            center=zemljevidi[2]["center"],
+            zoom=zemljevidi[2]["zoom"],
+            bearing=0,
+            pitch=0,
+            domain=dict(
+                x=[0.70, 0.94],
+                y=[0.385, 0.625]
+            )
+        ),
+
+        # Ljubljana
+        map4=dict(
+            style="white-bg",
+            center=zemljevidi[3]["center"],
+            zoom=zemljevidi[3]["zoom"],
+            bearing=0,
+            pitch=0,
+            domain=dict(
+                x=[0.70, 0.94],
+                y=[0.07, 0.31]
+            )
+        ),
+
+        # Skupna barvna lestvica
+        coloraxis=dict(
+            colorscale="YlGn",
+            cmin=0,
+            cmax=first_vmax,
+            colorbar=dict(
+                title="Podpora",
+                tickformat=".0%",
+                x=1.0,
+                xanchor="left",
+                y=0.5,
+                len=0.8
+            )
+        ),
+
+        # Naslovi povečav
+        annotations=[
+            dict(
+                text="<b>Maribor</b>",
+                x=0.82, y=0.965,
+                xref="paper", yref="paper",
+                showarrow=False
+            ),
+            dict(
+                text="<b>Obala</b>",
+                x=0.82, y=0.65,
+                xref="paper", yref="paper",
+                showarrow=False
+            ),
+            dict(
+                text="<b>Ljubljana</b>",
+                x=0.82, y=0.335,
+                xref="paper", yref="paper",
+                showarrow=False
+            )
+        ],
+
         updatemenus=[
             dict(
                 buttons=buttons,
@@ -248,7 +470,7 @@ def draw_map_interactive(leto, stranke, trim_range=False):
                 showactive=True,
                 x=0.01,
                 xanchor="left",
-                y=1.02,
+                y=1.04,
                 yanchor="top",
                 active=0,
                 bgcolor="white",
@@ -256,53 +478,22 @@ def draw_map_interactive(leto, stranke, trim_range=False):
                 borderwidth=1
             )
         ],
-        width=1300,
+
+        width=1800,
         height=900,
-        margin=dict(l=10, r=100, t=10, b=10)
+
+        margin=dict(
+            l=0,
+            r=120,
+            t=100,
+            b=0
+        )
     )
 
     fig.show()
 
 
 
-
-def draw_dots():
-
-    # GeoJSON s točkami
-    points = gpd.read_file("zemljevidi/tocke.geojson")
-    mandati = pd.read_excel(f"volitve_2026/mandati_2026.ods", sheet_name="SDS")
-
-    # ODS rezultati
-    df = pd.read_excel("volitve_2026/izidi_2026.ods", engine="odf")
-
-    # # >>> PRILAGODI <<<
-    points_id = "name"  # ID v GeoJSON
-    rez_id = "Volilni Okraj"  # ID v ODS
-    value_col = "Odstotek udeležbe"  # vrednost (0–100)
-    gdf = points.merge(df, left_on=points_id, right_on=rez_id)
-    gdf = gdf.merge(mandati, left_on=points_id, right_on="Okraj")
-
-    gdf = gdf.to_crs(epsg=4326)
-
-    fig, ax = plt.subplots(figsize=(10, 10))
-
-    gdf.plot(
-        column=value_col,
-        cmap="viridis",
-        markersize=70,
-        legend=True,
-        vmin=0,
-        vmax=1,
-        ax=ax
-    )
-
-    ax.set_title("Rezultati po točkah (%)")
-    ax.axis("off")
-
-    draw_districts(ax)
-    draw_units(ax)
-
-    plt.show()
 
 
 # elections = ["2022_dz", "2026_dz"]
@@ -321,7 +512,7 @@ def draw_dots():
 
 
 stranke_22 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "LMŠ-%", "POVEŽIMO-%"]
-stranke_26 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "DEMOKRATI-%"]
+stranke_26 = ["DEMOKRATI-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "SVOBODA-%"]
 
 import plotly
 print(plotly.__version__)

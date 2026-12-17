@@ -217,16 +217,16 @@ def draw_map_interactive(leto, stranke, trim_range=False):
             "zoom": 10.3,
             "subplot": "map2"
         },
-        "Obala": {
-            "lon_min": 13.55, "lon_max": 13.90,
-            "lat_min": 45.48, "lat_max": 45.60,
-            "zoom": 9,
-            "subplot": "map3"
-        },
         "Ljubljana": {
             "lon_min": 14.45, "lon_max": 14.60,
             "lat_min": 46.00, "lat_max": 46.12,
             "zoom": 9.5,
+            "subplot": "map3"
+        },
+        "Obala": {
+            "lon_min": 13.55, "lon_max": 13.90,
+            "lat_min": 45.48, "lat_max": 45.60,
+            "zoom": 9,
             "subplot": "map4"
         }
     }
@@ -307,25 +307,25 @@ def draw_map_interactive(leto, stranke, trim_range=False):
     #Enote
     for geom in enote.geometry:
         if geom.geom_type == "Polygon":
-            geoms = [geom]
+            poligoni = [geom]
         elif geom.geom_type == "MultiPolygon":
-            geoms = list(geom.geoms)
+            poligoni = list(geom.geoms)
         else:
-            print("Enote - continue")
             continue
 
-        for poly in geoms:
-            x, y = poly.exterior.xy
+        for poligon in poligoni:
+            x, y = poligon.exterior.xy
 
-            fig.add_trace(go.Scattermap(
-                lon=list(x),
-                lat=list(y),
-                mode="lines",
-                line=dict(color="white", width=1.5),
-                subplot="map",
-                showlegend=False,
-                hoverinfo="skip"
-            ))
+            for subplot_name in ["map", "map2", "map3", "map4"]:
+                fig.add_trace(go.Scattermap(
+                    lon=list(x),
+                    lat=list(y),
+                    mode="lines",
+                    line=dict(color="white", width=2),
+                    hoverinfo="skip",
+                    subplot=subplot_name,
+                    showlegend=False,
+                ))
 
     vmax = (
         np.nanmax(vrednosti)
@@ -477,13 +477,13 @@ def draw_map_interactive(leto, stranke, trim_range=False):
                 showarrow=False
             ),
             dict(
-                text="<b>Obala</b>",
+                text="<b>Ljubljana</b>",
                 x=0.82, y=0.65,
                 xref="paper", yref="paper",
                 showarrow=False
             ),
             dict(
-                text="<b>Ljubljana</b>",
+                text="<b>Obala</b>",
                 x=0.82, y=0.335,
                 xref="paper", yref="paper",
                 showarrow=False
@@ -538,8 +538,8 @@ def draw_map_interactive(leto, stranke, trim_range=False):
 # posrafiraj()
 
 
-stranke_22 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "LMŠ-%", "POVEŽIMO-%"]
-stranke_26 = ["DEMOKRATI-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "SVOBODA-%"]
+stranke_22 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "LMŠ-%", "POVEŽIMO-%", "RESNICA-%"]
+stranke_26 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "DEMOKRATI-%", "RESNICA-%"]
 
 import plotly
 print(plotly.__version__)

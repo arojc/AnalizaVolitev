@@ -171,6 +171,10 @@ def samo_ime(stranka):
 
 def draw_map_interactive(leto, stranke, trim_range=False):
 
+    #Enote
+    enote = gpd.read_file(path_enote)
+    enote = enote.to_crs(epsg=4326).reset_index(drop=True)
+
     # Naložimo podatke
     okraji = gpd.read_file(path_okraji)
 
@@ -299,6 +303,29 @@ def draw_map_interactive(leto, stranke, trim_range=False):
                 showlegend=False,
             )
         )
+
+    #Enote
+    for geom in enote.geometry:
+        if geom.geom_type == "Polygon":
+            geoms = [geom]
+        elif geom.geom_type == "MultiPolygon":
+            geoms = list(geom.geoms)
+        else:
+            print("Enote - continue")
+            continue
+
+        for poly in geoms:
+            x, y = poly.exterior.xy
+
+            fig.add_trace(go.Scattermap(
+                lon=list(x),
+                lat=list(y),
+                mode="lines",
+                line=dict(color="white", width=1.5),
+                subplot="map",
+                showlegend=False,
+                hoverinfo="skip"
+            ))
 
     vmax = (
         np.nanmax(vrednosti)

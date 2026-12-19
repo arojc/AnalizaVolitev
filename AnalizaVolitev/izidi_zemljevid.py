@@ -166,10 +166,62 @@ def draw_map(volitve, podatek_za_prikaz="Odstotek udeležbe", trim_range=True, p
 def samo_ime(stranka):
     return stranka.split('-')[0]
 
+def barvna_lestvica(referendum):
+    if referendum:
+        barvna_lestvica = [
+            [0.0, "#800000"],  # 0 % – izrazito proti
+            [0.25, "#c08080"],  # 25 % – svetlo rdeča
+            [0.5, "#e0e0e0"],  # 50 % – nevtralno
+            [0.75, "#80c080"],  # 75 % – svetlo zelena
+            [1.0, "#008000"]  # 100 % – izrazito za
+        ]
+    else:
+        barvna_lestvica = "YlGn"
+
+    return barvna_lestvica
+
+def get_buttons(stranke, gdf, trim_range, referendum):
+
+    if referendum:
+        return None
+
+    # Gumbi za izbiro stranke
+    buttons = []
+
+    for stranka in stranke:
+
+        vrednosti = pd.to_numeric(
+            gdf[stranka], errors="coerce"
+        ).to_numpy()
+
+        veljavne = vrednosti[np.isfinite(vrednosti)]
+
+        vmax = (
+            np.max(veljavne)
+            if trim_range and len(veljavne)
+            else 1
+        )
+
+        buttons.append(dict(
+            label=stranka,
+            method="update",
+            args=[
+                {
+                    "z": [vrednosti] * 4
+                },
+                {
+                    "title.text":
+                        f"Volilni rezultati – {samo_ime(stranka)}",
+                    "coloraxis.cmax": vmax
+                }
+            ]
+        ))
+
+    return buttons
 
 
 
-def draw_map_interactive(leto, stranke, trim_range=False):
+def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
 
     #Enote
     enote = gpd.read_file(path_enote)
@@ -351,44 +403,14 @@ def draw_map_interactive(leto, stranke, trim_range=False):
                     )
                 ),
                 hovertemplate=(
-                    "Okraj: %{customdata}<br>"
-                    "Podpora: %{z:.2%}"
+                    "%{customdata} - %{z:.2%}"
                     "<extra></extra>"
                 )
             )
         )
 
     # Gumbi za izbiro stranke
-    buttons = []
-
-    for stranka in stranke:
-
-        vrednosti = pd.to_numeric(
-            gdf[stranka], errors="coerce"
-        ).to_numpy()
-
-        veljavne = vrednosti[np.isfinite(vrednosti)]
-
-        vmax = (
-            np.max(veljavne)
-            if trim_range and len(veljavne)
-            else 1
-        )
-
-        buttons.append(dict(
-            label=stranka,
-            method="update",
-            args=[
-                {
-                    "z": [vrednosti] * 4
-                },
-                {
-                    "title.text":
-                        f"Volilni rezultati – {samo_ime(stranka)}",
-                    "coloraxis.cmax": vmax
-                }
-            ]
-        ))
+    buttons = get_buttons(stranke, gdf, trim_range, referendum)
 
     # Postavitev zemljevidov
     fig.update_layout(
@@ -455,7 +477,7 @@ def draw_map_interactive(leto, stranke, trim_range=False):
 
         # Skupna barvna lestvica
         coloraxis=dict(
-            colorscale="YlGn",
+            colorscale=barvna_lestvica(referendum),
             cmin=0,
             cmax=first_vmax,
             colorbar=dict(
@@ -517,7 +539,7 @@ def draw_map_interactive(leto, stranke, trim_range=False):
         )
     )
 
-    fig.show()
+    fig.show(config={"scrollZoom": False})
 
 
 
@@ -540,11 +562,13 @@ def draw_map_interactive(leto, stranke, trim_range=False):
 
 stranke_22 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "LMŠ-%", "POVEŽIMO-%", "RESNICA-%"]
 stranke_26 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "DEMOKRATI-%", "RESNICA-%"]
+stranke_25 = ["ZA-%"]
 
 import plotly
 print(plotly.__version__)
 
-draw_map_interactive("volitve_2026_dz", stranke_26, True)
+# draw_map_interactive("volitve_2026_dz", stranke_26, True)
+draw_map_interactive("volitve_2025_r", stranke_25, False, True)
 
 
 

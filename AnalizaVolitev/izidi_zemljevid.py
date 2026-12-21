@@ -187,7 +187,7 @@ def barvna_lestvica(referendum, povprecje=False, drzava=0.5):
 
     return barvna_lestvica
 
-def get_buttons(stranke, gdf, trim_range, referendum):
+def get_buttons(stranke, gdf, trim_range, referendum, name):
 
     if referendum:
         return None
@@ -218,7 +218,7 @@ def get_buttons(stranke, gdf, trim_range, referendum):
                 },
                 {
                     "title.text":
-                        f"Volilni rezultati – {samo_ime(stranka)}",
+                        f"{get_title(name, referendum)}",
                     "coloraxis.cmax": vmax
                 }
             ]
@@ -226,11 +226,22 @@ def get_buttons(stranke, gdf, trim_range, referendum):
 
     return buttons
 
-def get_title(prva_stranka:str, referendum=False):
-    if referendum:
-        return ""
+def get_title(name:str, referendum=False):
 
-    return f"Volilni rezultati – {samo_ime(prva_stranka)}"
+    if referendum:
+        df = pd.read_csv(
+            "splosni_podatki/splosni_podatki.csv",
+            on_bad_lines="skip",
+            lineterminator="\n"
+        )
+        df = df.set_index("id")
+        title = df.loc[name, "ime"]
+    else:
+        title = f"Državnozborske volitve {name.split("_")[1]}"
+
+    print(title)
+
+    return title
 
 def get_zoomed_areas():
 
@@ -266,6 +277,7 @@ def get_drzavni_izid(df):
 
 
 
+
 def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povprecje=False):
 
     # Enote
@@ -280,7 +292,10 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
         on_bad_lines="skip",
         lineterminator="\n"
     )
-    drzavni_izid = get_drzavni_izid(df)
+    if referendum:
+        drzavni_izid = get_drzavni_izid(df)
+    else:
+        drzavni_izid = 0
 
     gdf = okraji.merge(
         df,
@@ -433,13 +448,13 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
         )
 
     # Gumbi za izbiro stranke
-    buttons = get_buttons(stranke, gdf, trim_range, referendum)
+    buttons = get_buttons(stranke, gdf, trim_range, referendum, leto)
 
     # Postavitev zemljevidov
     fig.update_layout(
 
         title=dict(
-            text=get_title(prva_stranka, referendum),
+            text=get_title(leto, referendum),
             x=0.5,
             xanchor="center",
             y=0.98,
@@ -565,7 +580,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
     fig.show(config={
         "scrollZoom": False,
         "doubleClick": False,
-        "staticPlot": True,
+        "staticPlot": False,
         "displayModeBar": False
     })
 
@@ -595,8 +610,8 @@ stranke_25 = ["ZA-%"]
 import plotly
 print(plotly.__version__)
 
-# draw_map_interactive("volitve_2026_dz", stranke_26, True)
-draw_map_interactive("volitve_2025_r", stranke_25, False, True, povprecje=True)
+draw_map_interactive("volitve_2026_dz", stranke_26, True)
+# draw_map_interactive("volitve_2025_r", stranke_25, False, True, povprecje=True)
 
 
 

@@ -219,15 +219,47 @@ def get_buttons(stranke, gdf, trim_range, referendum):
 
     return buttons
 
+def get_title(prva_stranka:str, referendum=False):
+    if referendum:
+        return ""
+
+    return f"Volilni rezultati – {samo_ime(prva_stranka)}"
+
+def get_zoomed_areas():
+
+    # Koordinate in povečave posameznih območij
+    obmocja = {
+        "Maribor": {
+            "lon_min": 15.57, "lon_max": 15.71,
+            "lat_min": 46.50, "lat_max": 46.60,
+            "zoom": 10.3,
+            "subplot": "map2"
+        },
+        "Ljubljana": {
+            "lon_min": 14.45, "lon_max": 14.60,
+            "lat_min": 46.00, "lat_max": 46.12,
+            "zoom": 9.5,
+            "subplot": "map3"
+        },
+        "Obala": {
+            "lon_min": 13.55, "lon_max": 13.90,
+            "lat_min": 45.48, "lat_max": 45.60,
+            "zoom": 9,
+            "subplot": "map4"
+        }
+    }
+    return obmocja
+
+
 
 
 def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
 
-    #Enote
+    # Enote
     enote = gpd.read_file(path_enote)
     enote = enote.to_crs(epsg=4326).reset_index(drop=True)
 
-    # Naložimo podatke
+    # Okraji
     okraji = gpd.read_file(path_okraji)
 
     df = pd.read_csv(
@@ -261,31 +293,11 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
         [center_geom], crs=3794
     ).to_crs(epsg=4326).iloc[0]
 
-    # Koordinate in povečave posameznih območij
-    obmocja = {
-        "Maribor": {
-            "lon_min": 15.57, "lon_max": 15.71,
-            "lat_min": 46.50, "lat_max": 46.60,
-            "zoom": 10.3,
-            "subplot": "map2"
-        },
-        "Ljubljana": {
-            "lon_min": 14.45, "lon_max": 14.60,
-            "lat_min": 46.00, "lat_max": 46.12,
-            "zoom": 9.5,
-            "subplot": "map3"
-        },
-        "Obala": {
-            "lon_min": 13.55, "lon_max": 13.90,
-            "lat_min": 45.48, "lat_max": 45.60,
-            "zoom": 9,
-            "subplot": "map4"
-        }
-    }
+    obmocja = get_zoomed_areas()
 
     # Začetna stranka
     prva_stranka = stranke[0]
-    first_vmax = 1.0
+    # first_vmax = 1.0
 
     vrednosti = pd.to_numeric(
         gdf[prva_stranka], errors="coerce"
@@ -329,33 +341,6 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
             "zoom": obmocje["zoom"]
         })
 
-    # Označimo območja povečav na glavnem zemljevidu
-    for ime, obmocje in obmocja.items():
-        fig.add_trace(
-            go.Scattermap(
-                lon=[
-                    obmocje["lon_min"],
-                    obmocje["lon_max"],
-                    obmocje["lon_max"],
-                    obmocje["lon_min"],
-                    obmocje["lon_min"]
-                ],
-                lat=[
-                    obmocje["lat_min"],
-                    obmocje["lat_min"],
-                    obmocje["lat_max"],
-                    obmocje["lat_max"],
-                    obmocje["lat_min"]
-                ],
-                mode="lines",
-                line=dict(color="white", width=2),
-                subplot="map",
-                name=f"Povečava: {ime}",
-                hoverinfo="name",
-                showlegend=False,
-            )
-        )
-
     #Enote
     for geom in enote.geometry:
         if geom.geom_type == "Polygon":
@@ -379,10 +364,34 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
                     showlegend=False,
                 ))
 
-    vmax = (
-        np.nanmax(vrednosti)
-        if trim_range else 1
-    )
+    # Območja povečav na glavnem zemljevidu
+    for ime, obmocje in obmocja.items():
+        fig.add_trace(
+            go.Scattermap(
+                lon=[
+                    obmocje["lon_min"],
+                    obmocje["lon_max"],
+                    obmocje["lon_max"],
+                    obmocje["lon_min"],
+                    obmocje["lon_min"]
+                ],
+                lat=[
+                    obmocje["lat_min"],
+                    obmocje["lat_min"],
+                    obmocje["lat_max"],
+                    obmocje["lat_max"],
+                    obmocje["lat_min"]
+                ],
+                mode="lines",
+                line=dict(color="black", width=2),
+                subplot="map",
+                name=f"Povečava: {ime}",
+                hoverinfo="name",
+                showlegend=False,
+            )
+        )
+
+
     # Dodamo štiri enake tematske zemljevide
     for i, zemljevid in enumerate(zemljevidi):
 
@@ -416,7 +425,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
     fig.update_layout(
 
         title=dict(
-            text=f"Volilni rezultati – {samo_ime(prva_stranka)}",
+            text=get_title(prva_stranka, referendum),
             x=0.5,
             xanchor="center",
             y=0.98,
@@ -431,9 +440,9 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
             bearing=0,
             pitch=0,
             domain=dict(
-                x=[0.00, 0.66],
+                x=[0.00, 0.70],
                 y=[0.05, 0.94]
-            )
+            ),
         ),
 
         # Maribor
@@ -446,7 +455,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
             domain=dict(
                 x=[0.70, 0.94],
                 y=[0.70, 0.94]
-            )
+            ),
         ),
 
         # Obala
@@ -459,7 +468,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
             domain=dict(
                 x=[0.70, 0.94],
                 y=[0.385, 0.625]
-            )
+            ),
         ),
 
         # Ljubljana
@@ -472,7 +481,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
             domain=dict(
                 x=[0.70, 0.94],
                 y=[0.07, 0.31]
-            )
+            ),
         ),
 
         # Skupna barvna lestvica
@@ -539,7 +548,12 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
         )
     )
 
-    fig.show(config={"scrollZoom": False})
+    fig.show(config={
+        "scrollZoom": False,
+        "doubleClick": False,
+        "staticPlot": True,
+        "displayModeBar": False
+    })
 
 
 
@@ -567,8 +581,8 @@ stranke_25 = ["ZA-%"]
 import plotly
 print(plotly.__version__)
 
-# draw_map_interactive("volitve_2026_dz", stranke_26, True)
-draw_map_interactive("volitve_2025_r", stranke_25, False, True)
+draw_map_interactive("volitve_2026_dz", stranke_26, True)
+# draw_map_interactive("volitve_2025_r", stranke_25, False, True)
 
 
 

@@ -166,15 +166,22 @@ def draw_map(volitve, podatek_za_prikaz="Odstotek udeležbe", trim_range=True, p
 def samo_ime(stranka):
     return stranka.split('-')[0]
 
-def barvna_lestvica(referendum):
+def barvna_lestvica(referendum, povprecje=False, drzava=0.5):
     if referendum:
-        barvna_lestvica = [
-            [0.0, "#800000"],  # 0 % – izrazito proti
-            [0.25, "#c08080"],  # 25 % – svetlo rdeča
-            [0.5, "#e0e0e0"],  # 50 % – nevtralno
-            [0.75, "#80c080"],  # 75 % – svetlo zelena
-            [1.0, "#008000"]  # 100 % – izrazito za
-        ]
+        if povprecje:
+            barvna_lestvica = [
+                [0.0, "#800000"],  # 0 % – izrazito proti
+                [drzava, "#e0e0e0"],  # 50 % – nevtralno
+                [1.0, "#008000"]  # 100 % – izrazito za
+            ]
+        else:
+            barvna_lestvica = [
+                [0.0, "#800000"],  # 0 % – izrazito proti
+                # [0.25, "#c08080"],  # 25 % – svetlo rdeča
+                [0.5, "#e0e0e0"],  # 50 % – nevtralno
+                # [0.75, "#80c080"],  # 75 % – svetlo zelena
+                [1.0, "#008000"]  # 100 % – izrazito za
+            ]
     else:
         barvna_lestvica = "YlGn"
 
@@ -250,10 +257,16 @@ def get_zoomed_areas():
     }
     return obmocja
 
+def get_drzavni_izid(df):
+    drzavno_za = float(df.iloc[0]["ZA-%"])
+    drzavno_proti = float(df.iloc[0]["PROTI-%"])
+
+    return drzavno_za
 
 
 
-def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
+
+def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povprecje=False):
 
     # Enote
     enote = gpd.read_file(path_enote)
@@ -267,6 +280,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
         on_bad_lines="skip",
         lineterminator="\n"
     )
+    drzavni_izid = get_drzavni_izid(df)
 
     gdf = okraji.merge(
         df,
@@ -486,7 +500,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False):
 
         # Skupna barvna lestvica
         coloraxis=dict(
-            colorscale=barvna_lestvica(referendum),
+            colorscale=barvna_lestvica(referendum, povprecje, drzavni_izid),
             cmin=0,
             cmax=first_vmax,
             colorbar=dict(
@@ -581,8 +595,8 @@ stranke_25 = ["ZA-%"]
 import plotly
 print(plotly.__version__)
 
-draw_map_interactive("volitve_2026_dz", stranke_26, True)
-# draw_map_interactive("volitve_2025_r", stranke_25, False, True)
+# draw_map_interactive("volitve_2026_dz", stranke_26, True)
+draw_map_interactive("volitve_2025_r", stranke_25, False, True, povprecje=True)
 
 
 

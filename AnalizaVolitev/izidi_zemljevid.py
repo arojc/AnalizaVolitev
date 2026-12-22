@@ -610,8 +610,8 @@ stranke_25 = ["ZA-%"]
 import plotly
 print(plotly.__version__)
 
-draw_map_interactive("volitve_2026_dz", stranke_26, True)
-# draw_map_interactive("volitve_2025_r", stranke_25, False, True, povprecje=True)
+# draw_map_interactive("volitve_2026_dz", stranke_26, True)
+draw_map_interactive("volitve_2026_r_2", stranke_25, False, True, povprecje=False)
 
 
 

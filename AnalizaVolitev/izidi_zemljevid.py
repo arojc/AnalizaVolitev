@@ -187,42 +187,80 @@ def barvna_lestvica(referendum, povprecje=False, drzava=0.5):
 
     return barvna_lestvica
 
-def get_buttons(stranke, gdf, trim_range, referendum, name):
-
-    if referendum:
-        return None
+def get_buttons_for_parties(stranke, gdf, trim_range, referendum, name):
 
     # Gumbi za izbiro stranke
     buttons = []
 
-    for stranka in stranke:
+    if referendum:
+        buttons = None
 
-        vrednosti = pd.to_numeric(
-            gdf[stranka], errors="coerce"
-        ).to_numpy()
+    else:
 
-        veljavne = vrednosti[np.isfinite(vrednosti)]
+        for stranka in stranke:
 
-        vmax = (
-            np.max(veljavne)
-            if trim_range and len(veljavne)
-            else 1
-        )
+            vrednosti = pd.to_numeric(
+                gdf[stranka], errors="coerce"
+            ).to_numpy()
 
-        buttons.append(dict(
-            label=stranka,
-            method="update",
-            args=[
-                {
-                    "z": [vrednosti] * 4
-                },
-                {
-                    "title.text":
-                        f"{get_title(name, referendum)}",
-                    "coloraxis.cmax": vmax
-                }
-            ]
-        ))
+            veljavne = vrednosti[np.isfinite(vrednosti)]
+
+            vmax = (
+                np.max(veljavne)
+                if trim_range and len(veljavne)
+                else 1
+            )
+
+            buttons.append(dict(
+                label=stranka,
+                method="update",
+                args=[
+                    {
+                        "z": [vrednosti] * 4
+                    },
+                    {
+                        "title.text":
+                            f"{get_title(name, referendum)}",
+                        "coloraxis.cmax": vmax
+                    }
+                ]
+            ))
+
+    return buttons
+
+def get_buttons_for_colorscale(vrednosti, referendum:bool, drzavni_izid:float):
+
+    if not referendum:
+        buttons = None
+    else:
+        buttons = [
+            dict(
+                label="Meja 50 %",
+                method="update",
+                args=[
+                    {"z": [vrednosti] * 4},
+                    {
+                        "coloraxis.cmin": 0,
+                        "coloraxis.cmax": 1,
+                        "coloraxis.colorscale": barvna_lestvica(referendum, False, drzavni_izid)
+                    }
+                ]
+            ),
+            dict(
+                label="Meja državno povprečje",
+                method="update",
+                args=[
+                    {"z": [
+                              vrednosti
+                          ] * 4},
+                    {
+                        "coloraxis.cmin": 0,
+                        "coloraxis.cmax": 1,
+                        "coloraxis.colorscale": barvna_lestvica(referendum, True, drzavni_izid)
+                    }
+                ]
+            )
+        ]
 
     return buttons
 
@@ -448,7 +486,10 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
         )
 
     # Gumbi za izbiro stranke
-    buttons = get_buttons(stranke, gdf, trim_range, referendum, leto)
+    buttons_parties = get_buttons_for_parties(stranke, gdf, trim_range, referendum, leto)
+
+    buttons_colorscale = get_buttons_for_colorscale(vrednosti, referendum, drzavni_izid)
+
 
     # Postavitev zemljevidov
     fig.update_layout(
@@ -552,7 +593,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
 
         updatemenus=[
             dict(
-                buttons=buttons,
+                buttons=buttons_parties,
                 direction="down",
                 showactive=True,
                 x=0.01,
@@ -563,6 +604,13 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
                 bgcolor="white",
                 bordercolor="gray",
                 borderwidth=1
+            ),
+
+            dict(
+                buttons=buttons_colorscale,
+                direction="down",
+                x=0.01,
+                y=1.15
             )
         ],
 

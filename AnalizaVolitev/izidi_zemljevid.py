@@ -656,7 +656,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
 
 stranke_22 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "LMŠ-%", "POVEŽIMO-%", "RESNICA-%"]
 stranke_26 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "DEMOKRATI-%", "RESNICA-%"]
-referendum_26_4 = ["Preiskava_ZA-%", "RTV_ZA-%", "Tujci_ZA-%", "Socialna_ZA-%", ]
+referendum_26_4 = ["Udelezba-%", "Preiskava_ZA-%", "RTV_ZA-%", "Tujci_ZA-%", "Socialna_ZA-%", "Deljeni_glasovi-%"]
 referendum_26_iz = ["ZA-%"]
 
 import plotly

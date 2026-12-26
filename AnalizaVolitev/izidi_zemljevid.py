@@ -215,9 +215,7 @@ def get_buttons_for_parties(stranke, gdf, trim_range, name, referendum, one_issu
                 label=stranka,
                 method="update",
                 args=[
-                    {
-                        "z": [vrednosti] * 4
-                    },
+                    {"z": [vrednosti] * 4},
                     {
                         "title.text":
                             f"{get_title(name, referendum)}",
@@ -250,9 +248,7 @@ def get_buttons_for_colorscale(vrednosti, referendum:bool, drzavni_izid:float):
                 label="Meja državno povprečje",
                 method="update",
                 args=[
-                    {"z": [
-                              vrednosti
-                          ] * 4},
+                    {"z": [vrednosti] * 4},
                     {
                         "coloraxis.cmin": 0,
                         "coloraxis.cmax": 1,

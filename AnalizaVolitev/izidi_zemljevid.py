@@ -187,12 +187,12 @@ def barvna_lestvica(referendum, povprecje=False, drzava=0.5):
 
     return barvna_lestvica
 
-def get_buttons_for_parties(stranke, gdf, trim_range, referendum, name):
+def get_buttons_for_parties(stranke, gdf, trim_range, name, referendum, one_issue_referendum):
 
     # Gumbi za izbiro stranke
     buttons = []
 
-    if referendum:
+    if one_issue_referendum:
         buttons = None
 
     else:
@@ -277,8 +277,6 @@ def get_title(name:str, referendum=False):
     else:
         title = f"Državnozborske volitve {name.split("_")[1]}"
 
-    print(title)
-
     return title
 
 def get_zoomed_areas():
@@ -306,11 +304,16 @@ def get_zoomed_areas():
     }
     return obmocja
 
-def get_drzavni_izid(df):
-    drzavno_za = float(df.iloc[0]["ZA-%"])
-    drzavno_proti = float(df.iloc[0]["PROTI-%"])
+def get_drzavni_izid(df, referendum, one_issue_referendum):
 
-    return drzavno_za
+    if one_issue_referendum:
+        drzavni_izid = float(df.iloc[0]["ZA-%"])
+    elif referendum:
+        drzavni_izid = 0.5
+    else:
+        drzavni_izid = 0
+
+    return drzavni_izid
 
 
 
@@ -330,10 +333,10 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
         on_bad_lines="skip",
         lineterminator="\n"
     )
-    if referendum:
-        drzavni_izid = get_drzavni_izid(df)
-    else:
-        drzavni_izid = 0
+
+    one_issue_referendum = referendum and (len(stranke) < 2)
+
+    drzavni_izid = get_drzavni_izid(df, referendum, one_issue_referendum)
 
     gdf = okraji.merge(
         df,
@@ -486,9 +489,9 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
         )
 
     # Gumbi za izbiro stranke
-    buttons_parties = get_buttons_for_parties(stranke, gdf, trim_range, referendum, leto)
+    buttons_parties = get_buttons_for_parties(stranke, gdf, trim_range, leto, referendum, one_issue_referendum)
 
-    buttons_colorscale = get_buttons_for_colorscale(vrednosti, referendum, drzavni_izid)
+    buttons_colorscale = get_buttons_for_colorscale(vrednosti, one_issue_referendum, drzavni_izid)
 
 
     # Postavitev zemljevidov
@@ -610,7 +613,7 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
                 buttons=buttons_colorscale,
                 direction="down",
                 x=0.01,
-                y=1.15
+                y=1.04
             )
         ],
 
@@ -653,13 +656,15 @@ def draw_map_interactive(leto, stranke, trim_range=False, referendum=False, povp
 
 stranke_22 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "LMŠ-%", "POVEŽIMO-%", "RESNICA-%"]
 stranke_26 = ["SVOBODA-%", "SDS-%", "SD-%", "NSI-%", "LEVICA-%", "DEMOKRATI-%", "RESNICA-%"]
-stranke_25 = ["ZA-%"]
+referendum_26_4 = ["Preiskava_ZA-%", "RTV_ZA-%", "Tujci_ZA-%", "Socialna_ZA-%", ]
+referendum_26_iz = ["ZA-%"]
 
 import plotly
 print(plotly.__version__)
 
 # draw_map_interactive("volitve_2026_dz", stranke_26, True)
-draw_map_interactive("volitve_2026_r_2", stranke_25, False, True, povprecje=False)
+# draw_map_interactive("volitve_2026_r_2", referendum_26_iz, False, True, povprecje=False)
+draw_map_interactive("volitve_2026_r_1", referendum_26_4, False, True, povprecje=False)
 
 
 
